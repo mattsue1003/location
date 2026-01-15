@@ -1,0 +1,331 @@
+import React, { useState, useRef, useEffect } from 'react';
+import { Gift, MapPin, Star, RotateCcw, CheckCircle, Heart, Trophy, Music, Volume2, Sparkles } from 'lucide-react';
+
+const apiKey = ""; // 執行環境會自動提供
+
+const App = () => {
+  const [openedHoles, setOpenedHoles] = useState([]);
+  const [activeHole, setActiveHole] = useState(null);
+  const [gameState, setGameState] = useState('grid'); 
+  const [quizResult, setQuizResult] = useState(null);
+  const [isSpeaking, setIsSpeaking] = useState(false);
+  const audioRef = useRef(null);
+
+  // 景點資料
+  const attractions = [
+    { id: 1, name: '台北圓山飯店', year: '1952', question: '圓山飯店外觀是什麼顏色的？', options: ['紅色', '藍色', '綠色'], correct: 0, story: '以前接待外賓最氣派的地方，紅柱金瓦最有名！' },
+    { id: 2, name: '野柳女王頭', year: '1960s', question: '女王頭位於台灣哪個縣市？', options: ['桃園', '新北', '花蓮'], correct: 1, story: '這可是當年大家最愛去郊遊拍照的經典地標。' },
+    { id: 3, name: '阿里山火車', year: '1950s', question: '阿里山最著名的「五奇」不包含哪一項？', options: ['日出', '雲海', '沙灘'], correct: 2, story: '清晨搭小火車看日出是長輩們年輕時的浪漫！' },
+    { id: 4, name: '中正紀念堂', year: '1980', question: '中正紀念堂的主體建築是什麼顏色？', options: ['白牆藍瓦', '紅牆綠瓦', '金光閃閃'], correct: 0, story: '那時候剛蓋好，大家都會特地去廣場餵鴿子呢。' },
+    { id: 5, name: '木柵動物園林旺', year: '1986', question: '以前動物園最有名的亞洲象叫什麼名字？', options: ['安安', '林旺', '團團'], correct: 1, story: '林旺爺爺可是陪著好幾代人長大的大明星！' },
+    { id: 6, name: '日月潭', year: '1950s', question: '日月潭中間有一座小島，現在叫拉魯島，以前叫什麼？', options: ['龜山島', '光華島', '澎湖島'], correct: 1, story: '當年蜜月旅行的首選地點就是日月潭！' },
+    { id: 7, name: '高雄愛河', year: '1980s', question: '愛河經過整治後，現在最適合做什麼？', options: ['洗衣服', '搭遊覽船欣賞夜景', '種菜'], correct: 1, story: '愛河現在變得好美，就像長輩們的愛情一樣長久。' },
+    { id: 8, name: '陽明山賞花', year: '1950s', question: '陽明山最著名的大時鐘是用什麼做的？', options: ['鮮花', '黃金', '彩色石頭'], correct: 0, story: '花鐘前拍照是當年的潮流，每個人家裡相簿都有一張。' },
+    { id: 9, name: '西門町萬年大樓', year: '1973', question: '以前年輕人最愛去西門町做什麼？', options: ['滑雪', '溜冰、看電影', '打獵'], correct: 1, story: '那時候萬年大樓和國賓戲院可是最時髦的地方。' },
+    { id: 10, name: '彰化八卦山', year: '1961', question: '八卦山上面有一尊巨大的什麼像？', options: ['大佛', '媽祖', '土地公'], correct: 0, story: '那尊大佛可是全台灣非常有名的守護神。' },
+    { id: 11, name: '北投溫泉', year: '1950s', question: '北投以前有一種「限時專送」是用什麼車載人？', options: ['三輪車', '機車', '計程車'], correct: 1, story: '以前機車穿梭小巷載人載貨，非常有特色。' },
+    { id: 12, name: '梨山賓館', year: '1965', question: '梨山賓館位於哪一條公路上？', options: ['中橫公路', '蘇花公路', '高速公路'], correct: 0, story: '橫貫公路通車後，梨山是當時最紅的避暑勝地。' },
+    { id: 13, name: '鹿港天后宮', year: '歷史悠久', question: '鹿港以什麼樣的巷弄建築聞名？', options: ['九曲巷', '寬寬巷', '大馬路'], correct: 0, story: '「一府二鹿三艋舺」，鹿港充滿了傳統文化的記憶。' },
+    { id: 14, name: '淡水紅毛城', year: '1980', question: '在淡水最有名的落日景致叫什麼？', options: ['淡水夕照', '淡水晨曦', '淡水夜市'], correct: 0, story: '淡水夕照，是許多人約會最甜美的回憶。' },
+    { id: 15, name: '鵝鑾鼻燈塔', year: '1962', question: '這座燈塔位於台灣的哪個端點？', options: ['最北端', '最南端', '最中間'], correct: 1, story: '國境之南的純白燈塔，象徵著指引與希望。' },
+    { id: 16, name: '台南孔廟', year: '1950s', question: '台南孔廟大門上寫著什麼字，被稱為什麼？', options: ['全台首學', '全台第一', '全台最美'], correct: 0, story: '文化古都的驕傲，是長輩們重視教育的象徵。' }
+  ];
+
+  const praiseMessages = [
+    "太讚了！您真的是我們家的智慧王！",
+    "哎呀！您真的是台灣通，什麼都難不倒您！",
+    "太佩服您了，您的記憶力跟年輕人一樣好！",
+    "哇！您太強了，這題簡直是為您量身打造的！",
+    "您就是我們家的活字典，大家都該向您請教！"
+  ];
+
+  const missionTasks = [
+    "沒關係！請跟我們分享一個您以前出遊最難忘的故事吧！",
+    "差一點點！請唱兩句您當年最愛的拿手歌曲吧！",
+    "可惜了！請給身邊的家人一個溫暖的擁抱或是飛吻！",
+    "再來一次！請擺出一個您覺得最帥最漂亮的明星拍照動作！",
+    "加油！請對大家說一句您最想分享的人生格言！"
+  ];
+
+  // 語音播放功能
+  const speakText = async (text, voice = "Kore") => {
+    if (audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current = null;
+    }
+    setIsSpeaking(true);
+    
+    const fetchWithRetry = async (url, options, retries = 5, backoff = 1000) => {
+      try {
+        const response = await fetch(url, options);
+        if (!response.ok) throw new Error('API Error');
+        return response.json();
+      } catch (err) {
+        if (retries > 0) {
+          await new Promise(r => setTimeout(r, backoff));
+          return fetchWithRetry(url, options, retries - 1, backoff * 2);
+        }
+        throw err;
+      }
+    };
+
+    try {
+      const result = await fetchWithRetry(
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=${apiKey}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text }] }],
+            generationConfig: {
+              responseModalities: ["AUDIO"],
+              speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } }
+            }
+          })
+        }
+      );
+
+      const audioData = result.candidates[0].content.parts[0].inlineData.data;
+      const audioBlob = pcmToWavBlob(audioData, 24000);
+      const audioUrl = URL.createObjectURL(audioBlob);
+      const audio = new Audio(audioUrl);
+      audioRef.current = audio;
+      audio.onended = () => setIsSpeaking(false);
+      await audio.play();
+    } catch (error) {
+      console.error("TTS failed", error);
+      setIsSpeaking(false);
+    }
+  };
+
+  const pcmToWavBlob = (base64Pcm, sampleRate) => {
+    const pcmData = Uint8Array.from(atob(base64Pcm), c => c.charCodeAt(0)).buffer;
+    const wavHeader = new ArrayBuffer(44);
+    const view = new DataView(wavHeader);
+    const writeString = (offset, string) => {
+      for (let i = 0; i < string.length; i++) view.setUint8(offset + i, string.charCodeAt(i));
+    };
+    writeString(0, 'RIFF');
+    view.setUint32(4, 36 + pcmData.byteLength, true);
+    writeString(8, 'WAVE');
+    writeString(12, 'fmt ');
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true);
+    view.setUint16(22, 1, true);
+    view.setUint32(24, sampleRate, true);
+    view.setUint32(28, sampleRate * 2, true);
+    view.setUint16(32, 2, true);
+    view.setUint16(34, 16, true);
+    writeString(36, 'data');
+    view.setUint32(40, pcmData.byteLength, true);
+    return new Blob([wavHeader, pcmData], { type: 'audio/wav' });
+  };
+
+  const handlePoke = (index) => {
+    if (openedHoles.includes(index)) return;
+    const hole = attractions[index];
+    setActiveHole(hole);
+    setGameState('quiz');
+    const speechText = `題目：${hole.question}。選項有。A：${hole.options[0]}。B：${hole.options[1]}。C：${hole.options[2]}`;
+    speakText(speechText);
+  };
+
+  const handleAnswer = (optionIdx) => {
+    const isCorrect = optionIdx === activeHole.correct;
+    const currentIndex = attractions.findIndex(a => a.id === activeHole.id);
+    
+    setQuizResult(isCorrect ? 'correct' : 'wrong');
+    setGameState('result');
+    
+    // 立即標記已完成
+    setOpenedHoles(prev => {
+      if (prev.includes(currentIndex)) return prev;
+      return [...prev, currentIndex];
+    });
+
+    if (isCorrect) {
+      const msg = praiseMessages[Math.floor(Math.random() * praiseMessages.length)];
+      speakText(`答對了！您好厲害！${msg}`, "Aoede"); 
+    } else {
+      const msg = missionTasks[Math.floor(Math.random() * missionTasks.length)];
+      speakText(`哎呀差一點點！${msg}`, "Kore");
+    }
+  };
+
+  const resetGame = () => {
+    setOpenedHoles([]);
+    setGameState('grid');
+    setActiveHole(null);
+    if (audioRef.current) audioRef.current.pause();
+  };
+
+  return (
+    <div className="min-h-screen bg-[#fffcf5] p-4 md:p-8 font-sans select-none">
+      <div className="max-w-2xl mx-auto">
+        <header className="text-center mb-10">
+          <h1 className="text-4xl md:text-5xl font-black text-red-800 mb-2 flex items-center justify-center gap-3">
+            <Gift className="text-red-600 animate-bounce" size={48} />
+            懷舊景點戳戳樂
+          </h1>
+          <p className="text-2xl text-amber-900 font-bold opacity-80">喚起 1950-2000 年的最美回憶</p>
+          <div className="mt-6">
+            <div className="inline-block bg-white px-10 py-4 rounded-full shadow-xl border-4 border-red-200 font-black text-3xl text-red-700">
+              已戳破：{openedHoles.length} / 16
+            </div>
+          </div>
+        </header>
+
+        {/* 遊戲主網格 */}
+        {gameState === 'grid' && (
+          <div className="grid grid-cols-4 gap-4 md:gap-8 bg-orange-100/20 p-6 rounded-[50px] shadow-inner border-2 border-orange-50">
+            {attractions.map((attr, index) => {
+              const isOpened = openedHoles.includes(index);
+              return (
+                <button
+                  key={index}
+                  onClick={() => handlePoke(index)}
+                  disabled={isOpened}
+                  className={`
+                    relative aspect-square rounded-[32px] transition-all duration-500
+                    ${isOpened 
+                      ? 'bg-stone-300 border-stone-400 border-b-2 scale-95 shadow-[inset_0_4px_10px_rgba(0,0,0,0.1)]' 
+                      : 'bg-gradient-to-br from-red-600 to-red-900 hover:from-red-500 hover:to-red-700 active:scale-90 border-red-500 border-b-[12px] hover:shadow-[0_20px_40px_-10px_rgba(185,28,28,0.4)]'
+                    }
+                    flex flex-col items-center justify-center overflow-visible group
+                  `}
+                >
+                  {isOpened ? (
+                    <div className="flex flex-col items-center justify-center w-full h-full relative">
+                      {/* 已戳破的視覺內容 */}
+                      <CheckCircle className="text-green-600 mb-1 opacity-50" size={24} />
+                      <span className="text-[10px] md:text-xs font-black text-stone-600 text-center px-1 leading-tight">{attr.name}</span>
+                      
+                      {/* 強化的紅色印章戳記 - 絕對定位且置頂 */}
+                      <div className="absolute inset-0 flex items-center justify-center rotate-[15deg] pointer-events-none z-20">
+                         <div className="border-[6px] border-red-600 bg-white/10 text-red-600 font-black text-xl md:text-2xl px-3 py-1 rounded-2xl shadow-[0_0_15px_rgba(220,38,38,0.5)] backdrop-blur-[1px]">
+                            已戳破
+                         </div>
+                      </div>
+                    </div>
+                  ) : (
+                    <>
+                      <span className="text-4xl md:text-6xl font-black text-white/50 group-hover:text-white/80 transition-all drop-shadow-md">{index + 1}</span>
+                      <div className="absolute top-2 right-2">
+                        <Sparkles className="text-yellow-300 opacity-40 group-hover:opacity-100" size={20} />
+                      </div>
+                      {/* 紙張質感遮罩 */}
+                      <div className="absolute inset-0 bg-white/5 opacity-10 pointer-events-none"></div>
+                    </>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {/* 題目畫面 */}
+        {gameState === 'quiz' && activeHole && (
+          <div className="bg-white rounded-[60px] p-10 shadow-2xl border-b-[20px] border-amber-200 animate-in zoom-in duration-300">
+            <div className="flex items-center gap-5 text-red-800 mb-10 bg-red-50 p-8 rounded-[40px] border-4 border-red-100 shadow-sm">
+              <MapPin size={50} fill="currentColor" />
+              <h2 className="text-5xl font-black">{activeHole.name}</h2>
+              {isSpeaking && (
+                <div className="flex items-center gap-2 ml-auto">
+                   <div className="w-2 h-10 bg-red-500 animate-pulse rounded-full"></div>
+                   <div className="w-2 h-16 bg-orange-500 animate-pulse rounded-full delay-75"></div>
+                   <div className="w-2 h-10 bg-red-500 animate-pulse rounded-full delay-150"></div>
+                </div>
+              )}
+            </div>
+            
+            <p className="text-4xl md:text-5xl mb-14 leading-tight text-stone-800 font-black">
+              {activeHole.question}
+            </p>
+
+            <div className="grid gap-8">
+              {activeHole.options.map((option, idx) => (
+                <button
+                  key={idx}
+                  onClick={() => handleAnswer(idx)}
+                  className="w-full text-left p-8 md:p-12 text-3xl md:text-4xl font-black rounded-[40px] bg-stone-50 hover:bg-orange-50 active:bg-red-50 border-4 border-stone-200 hover:border-orange-400 transition-all flex items-center gap-10 shadow-md group"
+                >
+                  <span className="w-20 h-20 bg-red-800 text-white rounded-3xl flex items-center justify-center flex-shrink-0 group-hover:scale-110 group-hover:rotate-6 transition-transform shadow-lg text-5xl">
+                    {String.fromCharCode(65 + idx)}
+                  </span>
+                  {option}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* 結果畫面 */}
+        {gameState === 'result' && (
+          <div className={`bg-white rounded-[60px] p-10 shadow-2xl border-b-[24px] animate-in slide-in-from-bottom duration-500 ${quizResult === 'correct' ? 'border-yellow-400' : 'border-blue-400'}`}>
+            <div className="text-center">
+              {quizResult === 'correct' ? (
+                <div className="space-y-8">
+                  <div className="bg-yellow-100 w-52 h-52 rounded-full flex items-center justify-center mx-auto border-8 border-yellow-200 shadow-xl relative">
+                    <Trophy className="text-yellow-500 animate-bounce" size={140} />
+                    <Sparkles className="absolute -top-6 -right-6 text-yellow-400" size={60} />
+                  </div>
+                  <h2 className="text-7xl font-black text-yellow-600 drop-shadow-md">答對了！</h2>
+                  <div className="bg-yellow-50 p-10 rounded-[50px] border-4 border-yellow-100">
+                    <p className="text-4xl text-stone-800 font-black italic leading-snug">
+                      「{praiseMessages[openedHoles.length % praiseMessages.length]}」
+                    </p>
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-8">
+                  <div className="bg-blue-100 w-52 h-52 rounded-full flex items-center justify-center mx-auto border-8 border-blue-200 shadow-xl">
+                    <RotateCcw className="text-blue-500" size={140} />
+                  </div>
+                  <h2 className="text-6xl font-black text-blue-600">差一點點！</h2>
+                  <div className="bg-blue-50 p-12 rounded-[50px] border-8 border-dashed border-blue-200">
+                    <p className="text-3xl font-black text-blue-900 leading-relaxed">
+                      💡 趣味小任務：<br/>
+                      <span className="text-4xl text-blue-800 mt-6 block">{missionTasks[openedHoles.length % missionTasks.length]}</span>
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              <div className="mt-14 p-10 bg-stone-100 rounded-[50px] text-left border-l-[20px] border-red-700 shadow-inner">
+                <h3 className="text-3xl font-black text-red-800 mb-6 flex items-center gap-4">
+                  <Star size={40} fill="currentColor" />
+                  時光小故事
+                </h3>
+                <p className="text-3xl md:text-4xl text-stone-700 font-bold leading-relaxed">
+                  {activeHole.story}
+                </p>
+              </div>
+
+              <button
+                onClick={() => setGameState('grid')}
+                className="mt-16 bg-red-800 text-white text-4xl font-black px-24 py-10 rounded-[50px] shadow-2xl hover:bg-red-900 active:scale-95 transition-all w-full md:w-auto border-b-[14px] border-red-950"
+              >
+                景點收集完成！回首頁
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* 重置按鈕 */}
+        {gameState === 'grid' && openedHoles.length > 0 && (
+          <div className="mt-20 text-center">
+             <button
+              onClick={resetGame}
+              className="px-16 py-6 bg-stone-200 rounded-full text-stone-600 font-black hover:bg-red-100 hover:text-red-700 transition-all text-3xl flex items-center gap-4 mx-auto shadow-md"
+            >
+              <RotateCcw size={36} />
+              重新開始玩
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
+
+export default App;
