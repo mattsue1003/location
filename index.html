@@ -1,417 +1,461 @@
 <!DOCTYPE html>
-<html lang="zh-TW">
+<html lang="zh-Hant">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>懷舊景點戳戳樂 - 喚起 1950-2000 年的最美回憶</title>
-    <!-- Tailwind CSS CDN -->
+    <title>經典老藝人賓果 - 互動音效版</title>
     <script src="https://cdn.tailwindcss.com"></script>
-    <!-- React & ReactDOM CDN -->
-    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
-    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
-    <!-- Babel for JSX -->
-    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
-    <!-- Lucide Icons -->
-    <script src="https://unpkg.com/lucide@latest"></script>
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&display=swap');
+        
         body {
             font-family: 'Noto Sans TC', sans-serif;
-            -webkit-tap-highlight-color: transparent;
+            background-color: #f1f5f9;
         }
-        .animate-in {
-            animation: fadeIn 0.5s ease-out forwards;
+
+        #printArea {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 20px;
+            padding: 20px 0;
         }
-        @keyframes fadeIn {
-            from { opacity: 0; transform: scale(0.95); }
+
+        .bingo-card {
+            background: white;
+            width: 210mm;
+            min-height: 297mm;
+            padding: 15mm;
+            box-shadow: 0 0 15px rgba(0,0,0,0.2);
+            display: flex;
+            flex-direction: column;
+            box-sizing: border-box;
+            position: relative;
+        }
+
+        /* 互動標記樣式 */
+        .marked {
+            background-color: #fef3c7 !important; /* 淺橘色 */
+            position: relative;
+        }
+        .marked::after {
+            content: '✓';
+            position: absolute;
+            font-size: 5rem;
+            color: rgba(239, 68, 68, 0.4); /* 透明紅勾 */
+            pointer-events: none;
+        }
+
+        @media print {
+            @page {
+                size: A4 portrait;
+                margin: 0;
+            }
+            .no-print { display: none !important; }
+            body { background: white !important; padding: 0 !important; margin: 0 !important; }
+            #printArea { padding: 0 !important; gap: 0 !important; display: block !important; }
+            .bingo-card {
+                width: 210mm;
+                height: 297mm;
+                box-shadow: none !important;
+                margin: 0 !important;
+                page-break-after: always;
+                border: none !important;
+            }
+            .marked { background-color: white !important; } /* 列印時不顯示背景色 */
+            .marked::after { display: none; }
+        }
+
+        .bingo-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            grid-template-rows: repeat(4, 1fr);
+            border: 5px solid #000;
+            flex-grow: 1;
+            width: 100%;
+        }
+        .bingo-cell {
+            border: 2px solid #000;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            font-size: 2.8rem;
+            font-weight: 900;
+            padding: 10px;
+            background: white;
+            line-height: 1.2;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .artist-tag-pill {
+            display: inline-flex;
+            align-items: center;
+            background-color: #e2e8f0;
+            padding: 4px 12px;
+            border-radius: 9999px;
+            margin: 4px;
+            border: 1px solid #cbd5e1;
+        }
+
+        @keyframes roll {
+            0% { transform: translateY(0); opacity: 1; }
+            50% { transform: translateY(-10px); opacity: 0; }
+            51% { transform: translateY(10px); opacity: 0; }
+            100% { transform: translateY(0); opacity: 1; }
+        }
+        .animate-roll {
+            animation: roll 0.15s infinite;
+        }
+
+        .modal-enter {
+            animation: modalFadeIn 0.3s ease-out forwards;
+        }
+        @keyframes modalFadeIn {
+            from { opacity: 0; transform: scale(0.9); }
             to { opacity: 1; transform: scale(1); }
         }
     </style>
 </head>
-<body class="bg-[#fffcf5]">
-    <div id="root"></div>
+<body class="pb-10">
 
-    <script type="text/babel">
-        const { useState, useRef, useEffect } = React;
-
-        // 小組件：模擬 Lucide React 圖示 (修正解構錯誤與安全性檢查)
-        const Icon = ({ name, size = 24, className = "", fill = "none" }) => {
-            const [svg, setSvg] = useState("");
+    <!-- 設定與抽籤介面 -->
+    <div class="no-print max-w-5xl mx-auto p-6 space-y-6">
+        <header class="text-center py-6 bg-white rounded-2xl shadow-md mb-6 border-b-4 border-amber-500 relative">
+            <h1 class="text-4xl font-black text-slate-800 tracking-tight">📽️ 經典藝人回憶賓果</h1>
+            <p class="text-slate-500 mt-2 font-bold">適合長輩團康 ‧ 互動音效升級版</p>
             
-            useEffect(() => {
-                if (window.lucide && window.lucide.icons) {
-                    const icon = window.lucide.icons[name];
-                    // 確保 icon 存在且為陣列結構 [tag, attrs, children]
-                    if (icon && Array.isArray(icon)) {
-                        const baseAttrs = icon[1] || {};
-                        const children = icon[2] || [];
-                        
-                        // 建立主屬性字串
-                        const attrs = {
-                            ...baseAttrs,
-                            width: size,
-                            height: size,
-                            class: className,
-                            fill: fill,
-                            stroke: "currentColor",
-                            "stroke-width": 2,
-                            "stroke-linecap": "round",
-                            "stroke-linejoin": "round"
-                        };
-                        
-                        const attrEntries = Object.entries(attrs);
-                        const attrString = attrEntries
-                            .map(([k, v]) => `${k}="${v}"`)
-                            .join(" ");
-                        
-                        // 處理子節點 (如 path, circle 等)
-                        // 使用索引存取而非解構，避免 "non-iterable" 錯誤
-                        const childrenContent = children.map(child => {
-                            if (!Array.isArray(child)) return "";
-                            const childTag = child[0];
-                            const childAttrs = child[1] || {};
-                            
-                            const pAttrEntries = Object.entries(childAttrs);
-                            const pAttrString = pAttrEntries
-                                .map(([k, v]) => `${k}="${v}"`)
-                                .join(" ");
-                                
-                            return `<${childTag} ${pAttrString}></${childTag}>`;
-                        }).join("");
-                        
-                        setSvg(`<svg xmlns="http://www.w3.org/2000/svg" ${attrString}>${childrenContent}</svg>`);
-                    }
-                }
-            }, [name, size, className, fill]);
+            <!-- 音效開關 -->
+            <div class="absolute top-4 right-4 flex items-center gap-2">
+                <span id="soundLabel" class="text-sm font-bold text-slate-400">音效已開啟</span>
+                <button onclick="toggleSound()" id="soundToggle" class="bg-indigo-600 text-white p-2 rounded-full shadow-lg">
+                    <svg id="soundOnIcon" class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"></path></svg>
+                    <svg id="soundOffIcon" class="w-6 h-6 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15zM17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2"></path></svg>
+                </button>
+            </div>
+        </header>
 
-            return <div dangerouslySetInnerHTML={{ __html: svg }} />;
-        };
-
-        const apiKey = ""; // 執行環境會自動提供
-
-        const App = () => {
-            const [openedHoles, setOpenedHoles] = useState([]);
-            const [activeHole, setActiveHole] = useState(null);
-            const [gameState, setGameState] = useState('grid'); 
-            const [quizResult, setQuizResult] = useState(null);
-            const [isSpeaking, setIsSpeaking] = useState(false);
-            const audioRef = useRef(null);
-
-            const attractions = [
-                { id: 1, name: '台北圓山飯店', year: '1952', question: '圓山飯店外觀是什麼顏色的？', options: ['紅色', '藍色', '綠色'], correct: 0, story: '以前接待外賓最氣派的地方，紅柱金瓦最有名！' },
-                { id: 2, name: '野柳女王頭', year: '1960s', question: '女王頭位於台灣哪個縣市？', options: ['桃園', '新北', '花蓮'], correct: 1, story: '這可是當年大家最愛去郊遊拍照的經典地標。' },
-                { id: 3, name: '阿里山火車', year: '1950s', question: '阿里山最著名的「五奇」不包含哪一項？', options: ['日出', '雲海', '沙灘'], correct: 2, story: '清晨搭小火車看日出是長輩們年輕時的浪漫！' },
-                { id: 4, name: '中正紀念堂', year: '1980', question: '中正紀念堂的主體建築是什麼顏色？', options: ['白牆藍瓦', '紅牆綠瓦', '金光閃閃'], correct: 0, story: '那時候剛蓋好，大家都會特地去廣場餵鴿子呢。' },
-                { id: 5, name: '木柵動物園林旺', year: '1986', question: '以前動物園最有名的亞洲象叫什麼名字？', options: ['安安', '林旺', '團團'], correct: 1, story: '林旺爺爺可是陪著好幾代人長大的大明星！' },
-                { id: 6, name: '日月潭', year: '1950s', question: '日月潭中間有一座小島，現在叫拉魯島，以前叫什麼？', options: ['龜山島', '光華島', '澎湖島'], correct: 1, story: '當年蜜月旅行的首選地點就是日月潭！' },
-                { id: 7, name: '高雄愛河', year: '1980s', question: '愛河經過整治後，現在最適合做什麼？', options: ['洗衣服', '搭遊覽船欣賞夜景', '種菜'], correct: 1, story: '愛河現在變得好美，就像長輩們的愛情一樣長久。' },
-                { id: 8, name: '陽明山賞花', year: '1950s', question: '陽明山最著名的大時鐘是用什麼做的？', options: ['鮮花', '黃金', '彩色石頭'], correct: 0, story: '花鐘前拍照是當年的潮流，每個人家裡相簿都有一張。' },
-                { id: 9, name: '西門町萬年大樓', year: '1973', question: '以前年輕人最愛去西門町做什麼？', options: ['滑雪', '溜冰、看電影', '打獵'], correct: 1, story: '那時候萬年大樓和國賓戲院可是最時髦的地方。' },
-                { id: 10, name: '彰化八卦山', year: '1961', question: '八卦山上面有一尊巨大的什麼像？', options: ['大佛', '媽祖', '土地公'], correct: 0, story: '那尊大佛可是全台灣非常有名的守護神。' },
-                { id: 11, name: '北投溫泉', year: '1950s', question: '北投以前有一種「限時專送」是用什麼車載人？', options: ['三輪車', '機車', '計程車'], correct: 1, story: '以前機車穿梭小巷載人載貨，非常有特色。' },
-                { id: 12, name: '梨山賓館', year: '1965', question: '梨山賓館位於哪一條公路上？', options: ['中橫公路', '蘇花公路', '高速公路'], correct: 0, story: '橫貫公路通車後，梨山是當時最紅的避暑勝地。' },
-                { id: 13, name: '鹿港天后宮', year: '歷史悠久', question: '鹿港以什麼樣的巷弄建築聞名？', options: ['九曲巷', '寬寬巷', '大馬路'], correct: 0, story: '「一府二鹿三艋舺」，鹿港充滿了傳統文化的記憶。' },
-                { id: 14, name: '淡水紅毛城', year: '1980', question: '在淡水最有名的落日景致叫什麼？', options: ['淡水夕照', '淡水晨曦', '淡水夜市'], correct: 0, story: '淡水夕照，是許多人約會最甜美的回憶。' },
-                { id: 15, name: '鵝鑾鼻燈塔', year: '1962', question: '這座燈塔位於台灣的哪個端點？', options: ['最北端', '最南端', '最中間'], correct: 1, story: '國境之南的純白燈塔，象徵著指引與希望。' },
-                { id: 16, name: '台南孔廟', year: '1950s', question: '台南孔廟大門上寫著什麼字，被稱為什麼？', options: ['全台首學', '全台第一', '全台最美'], correct: 0, story: '文化古都的驕傲，是長輩們重視教育的象徵。' }
-            ];
-
-            const praiseMessages = [
-                "太讚了！您真的是我們家的智慧王！",
-                "哎呀！您真的是台灣通，什麼都難不倒您！",
-                "太佩服您了，您的記憶力跟年輕人一樣好！",
-                "哇！您太強了，這題簡集是為您量身打造的！",
-                "您就是我們家的活字典，大家都該向您請教！"
-            ];
-
-            const missionTasks = [
-                "沒關係！請跟我們分享一個您以前出遊最難忘的故事吧！",
-                "差一點點！請唱兩句您當年最愛的拿手歌曲吧！",
-                "可惜了！請給身邊的家人一個溫暖的擁抱或是飛吻！",
-                "再來一次！請擺出一個您覺得最帥最漂亮的明星拍照動作！",
-                "加油！請對大家說一句您最想分享的人生格言！"
-            ];
-
-            const speakText = async (text, voice = "Kore") => {
-                if (audioRef.current) {
-                    audioRef.current.pause();
-                    audioRef.current = null;
-                }
-                setIsSpeaking(true);
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <!-- 左側：名單 -->
+            <div class="bg-white p-6 rounded-2xl shadow-xl border border-slate-200">
+                <h2 class="text-xl font-bold mb-4 flex items-center">
+                    <span class="bg-indigo-600 text-white w-8 h-8 rounded-full flex items-center justify-center mr-2 text-sm">1</span>
+                    藝人名單 (共 <span id="count" class="mx-1 text-indigo-600">0</span> 位)
+                </h2>
                 
-                const fetchWithRetry = async (url, options, retries = 5, backoff = 1000) => {
-                    try {
-                        const response = await fetch(url, options);
-                        if (!response.ok) throw new Error('API Error');
-                        return response.json();
-                    } catch (err) {
-                        if (retries > 0) {
-                            await new Promise(r => setTimeout(r, backoff));
-                            return fetchWithRetry(url, options, retries - 1, backoff * 2);
-                        }
-                        throw err;
-                    }
-                };
-
-                try {
-                    const result = await fetchWithRetry(
-                        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=${apiKey}`,
-                        {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({
-                                contents: [{ parts: [{ text }] }],
-                                generationConfig: {
-                                    responseModalities: ["AUDIO"],
-                                    speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } }
-                                }
-                            })
-                        }
-                    );
-
-                    const audioData = result.candidates[0].content.parts[0].inlineData.data;
-                    const audioBlob = pcmToWavBlob(audioData, 24000);
-                    const audioUrl = URL.createObjectURL(audioBlob);
-                    const audio = new Audio(audioUrl);
-                    audioRef.current = audio;
-                    audio.onended = () => setIsSpeaking(false);
-                    await audio.play();
-                } catch (error) {
-                    console.error("TTS failed", error);
-                    setIsSpeaking(false);
-                }
-            };
-
-            const pcmToWavBlob = (base64Pcm, sampleRate) => {
-                const pcmData = Uint8Array.from(atob(base64Pcm), c => c.charCodeAt(0)).buffer;
-                const wavHeader = new ArrayBuffer(44);
-                const view = new DataView(wavHeader);
-                const writeString = (offset, string) => {
-                    for (let i = 0; i < string.length; i++) view.setUint8(offset + i, string.charCodeAt(i));
-                };
-                writeString(0, 'RIFF');
-                view.setUint32(4, 36 + pcmData.byteLength, true);
-                writeString(8, 'WAVE');
-                writeString(12, 'fmt ');
-                view.setUint32(16, 16, true);
-                view.setUint16(20, 1, true);
-                view.setUint16(22, 1, true);
-                view.setUint32(24, sampleRate, true);
-                view.setUint32(28, sampleRate * 2, true);
-                view.setUint16(32, 2, true);
-                view.setUint16(34, 16, true);
-                writeString(36, 'data');
-                view.setUint32(40, pcmData.byteLength, true);
-                return new Blob([wavHeader, pcmData], { type: 'audio/wav' });
-            };
-
-            const handlePoke = (index) => {
-                if (openedHoles.includes(index)) return;
-                const hole = attractions[index];
-                setActiveHole(hole);
-                setGameState('quiz');
-                const speechText = `題目：${hole.question}。選項有。A：${hole.options[0]}。B：${hole.options[1]}。C：${hole.options[2]}`;
-                speakText(speechText);
-            };
-
-            const handleAnswer = (optionIdx) => {
-                const isCorrect = optionIdx === activeHole.correct;
-                const currentIndex = attractions.findIndex(a => a.id === activeHole.id);
+                <div id="artistList" class="flex flex-wrap mb-4 max-h-48 overflow-y-auto border p-3 rounded-xl bg-slate-50"></div>
                 
-                setQuizResult(isCorrect ? 'correct' : 'wrong');
-                setGameState('result');
-                
-                setOpenedHoles(prev => {
-                    if (prev.includes(currentIndex)) return prev;
-                    return [...prev, currentIndex];
-                });
+                <div class="flex gap-2 mb-6">
+                    <input type="text" id="newArtist" placeholder="手動新增藝人..." class="flex-1 border-2 border-slate-200 p-2 rounded-lg focus:border-indigo-500 outline-none">
+                    <button onclick="addArtist()" class="bg-indigo-600 text-white px-4 py-2 rounded-lg font-bold hover:bg-indigo-700 transition">新增</button>
+                </div>
 
-                if (isCorrect) {
-                    const msg = praiseMessages[Math.floor(Math.random() * praiseMessages.length)];
-                    speakText(`答對了！您好厲害！${msg}`, "Aoede"); 
-                } else {
-                    const msg = missionTasks[Math.floor(Math.random() * missionTasks.length)];
-                    speakText(`哎呀差一點點！${msg}`, "Kore");
-                }
-            };
-
-            const resetGame = () => {
-                setOpenedHoles([]);
-                setGameState('grid');
-                setActiveHole(null);
-                if (audioRef.current) audioRef.current.pause();
-            };
-
-            return (
-                <div className="min-h-screen bg-[#fffcf5] p-4 md:p-8 select-none">
-                    <div className="max-w-2xl mx-auto">
-                        <header className="text-center mb-10">
-                            <h1 className="text-4xl md:text-5xl font-black text-red-800 mb-2 flex items-center justify-center gap-3">
-                                <Icon name="Gift" className="text-red-600 animate-bounce" size={48} />
-                                懷舊景點戳戳樂
-                            </h1>
-                            <p className="text-2xl text-amber-900 font-bold opacity-80">喚起 1950-2000 年的最美回憶</p>
-                            <div className="mt-6">
-                                <div className="inline-block bg-white px-10 py-4 rounded-full shadow-xl border-4 border-red-200 font-black text-3xl text-red-700">
-                                    已戳破：{openedHoles.length} / 16
-                                </div>
-                            </div>
-                        </header>
-
-                        {/* 遊戲主網格 */}
-                        {gameState === 'grid' && (
-                            <div className="grid grid-cols-4 gap-4 md:gap-8 bg-orange-100/20 p-6 rounded-[50px] shadow-inner border-2 border-orange-50 animate-in">
-                                {attractions.map((attr, index) => {
-                                    const isOpened = openedHoles.includes(index);
-                                    return (
-                                        <button
-                                            key={index}
-                                            onClick={() => handlePoke(index)}
-                                            disabled={isOpened}
-                                            className={`
-                                                relative aspect-square rounded-[32px] transition-all duration-500
-                                                ${isOpened 
-                                                    ? 'bg-stone-300 border-stone-400 border-b-2 scale-95 shadow-[inset_0_4px_10px_rgba(0,0,0,0.1)]' 
-                                                    : 'bg-gradient-to-br from-red-600 to-red-900 hover:from-red-500 hover:to-red-700 active:scale-90 border-red-500 border-b-[12px] hover:shadow-[0_20px_40px_-10px_rgba(185,28,28,0.4)]'
-                                                }
-                                                flex flex-col items-center justify-center overflow-visible group
-                                            `}
-                                        >
-                                            {isOpened ? (
-                                                <div className="flex flex-col items-center justify-center w-full h-full relative">
-                                                    <Icon name="CheckCircle" className="text-green-600 mb-1 opacity-50" size={24} />
-                                                    <span className="text-[10px] md:text-xs font-black text-stone-600 text-center px-1 leading-tight">{attr.name}</span>
-                                                    
-                                                    <div className="absolute inset-0 flex items-center justify-center rotate-[15deg] pointer-events-none z-20">
-                                                        <div className="border-[6px] border-red-600 bg-white/10 text-red-600 font-black text-xl md:text-2xl px-3 py-1 rounded-2xl shadow-[0_0_15px_rgba(220,38,38,0.5)] backdrop-blur-[1px]">
-                                                            已戳破
-                                                        </div>
-                                                    </div>
-                                                </div>
-                                            ) : (
-                                                <>
-                                                    <span className="text-4xl md:text-6xl font-black text-white/50 group-hover:text-white/80 transition-all drop-shadow-md">{index + 1}</span>
-                                                    <div className="absolute top-2 right-2">
-                                                        <Icon name="Sparkles" className="text-yellow-300 opacity-40 group-hover:opacity-100" size={20} />
-                                                    </div>
-                                                    <div className="absolute inset-0 bg-white/5 opacity-10 pointer-events-none"></div>
-                                                </>
-                                            )}
-                                        </button>
-                                    );
-                                })}
-                            </div>
-                        )}
-
-                        {/* 題目畫面 */}
-                        {gameState === 'quiz' && activeHole && (
-                            <div className="bg-white rounded-[60px] p-10 shadow-2xl border-b-[20px] border-amber-200 animate-in">
-                                <div className="flex items-center gap-5 text-red-800 mb-10 bg-red-50 p-8 rounded-[40px] border-4 border-red-100 shadow-sm">
-                                    <Icon name="MapPin" size={50} fill="currentColor" />
-                                    <h2 className="text-5xl font-black">{activeHole.name}</h2>
-                                    {isSpeaking && (
-                                        <div className="flex items-center gap-2 ml-auto">
-                                            <div className="w-2 h-10 bg-red-500 animate-pulse rounded-full"></div>
-                                            <div className="w-2 h-16 bg-orange-500 animate-pulse rounded-full delay-75"></div>
-                                            <div className="w-2 h-10 bg-red-500 animate-pulse rounded-full delay-150"></div>
-                                        </div>
-                                    )}
-                                </div>
-                                
-                                <p className="text-4xl md:text-5xl mb-14 leading-tight text-stone-800 font-black">
-                                    {activeHole.question}
-                                </p>
-
-                                <div className="grid gap-8">
-                                    {activeHole.options.map((option, idx) => (
-                                        <button
-                                            key={idx}
-                                            onClick={() => handleAnswer(idx)}
-                                            className="w-full text-left p-8 md:p-12 text-3xl md:text-4xl font-black rounded-[40px] bg-stone-50 hover:bg-orange-50 active:bg-red-50 border-4 border-stone-200 hover:border-orange-400 transition-all flex items-center gap-10 shadow-md group"
-                                        >
-                                            <span className="w-20 h-20 bg-red-800 text-white rounded-3xl flex items-center justify-center flex-shrink-0 group-hover:scale-110 group-hover:rotate-6 transition-transform shadow-lg text-5xl">
-                                                {String.fromCharCode(65 + idx)}
-                                            </span>
-                                            {option}
-                                        </button>
-                                    ))}
-                                </div>
-                            </div>
-                        )}
-
-                        {/* 結果畫面 */}
-                        {gameState === 'result' && (
-                            <div className={`bg-white rounded-[60px] p-10 shadow-2xl border-b-[24px] animate-in ${quizResult === 'correct' ? 'border-yellow-400' : 'border-blue-400'}`}>
-                                <div className="text-center">
-                                    {quizResult === 'correct' ? (
-                                        <div className="space-y-8">
-                                            <div className="bg-yellow-100 w-52 h-52 rounded-full flex items-center justify-center mx-auto border-8 border-yellow-200 shadow-xl relative">
-                                                <Icon name="Trophy" className="text-yellow-500 animate-bounce" size={140} />
-                                                <div className="absolute -top-6 -right-6">
-                                                    <Icon name="Sparkles" className="text-yellow-400" size={60} />
-                                                </div>
-                                            </div>
-                                            <h2 className="text-7xl font-black text-yellow-600 drop-shadow-md">答對了！</h2>
-                                            <div className="bg-yellow-50 p-10 rounded-[50px] border-4 border-yellow-100">
-                                                <p className="text-4xl text-stone-800 font-black italic leading-snug">
-                                                    「{praiseMessages[openedHoles.length % praiseMessages.length]}」
-                                                </p>
-                                            </div>
-                                        </div>
-                                    ) : (
-                                        <div className="space-y-8">
-                                            <div className="bg-blue-100 w-52 h-52 rounded-full flex items-center justify-center mx-auto border-8 border-blue-200 shadow-xl">
-                                                <Icon name="RotateCcw" className="text-blue-500" size={140} />
-                                            </div>
-                                            <h2 className="text-6xl font-black text-blue-600">差一點點！</h2>
-                                            <div className="bg-blue-50 p-12 rounded-[50px] border-8 border-dashed border-blue-200">
-                                                <p className="text-3xl font-black text-blue-900 leading-relaxed">
-                                                    💡 趣味小任務：<br/>
-                                                    <span className="text-4xl text-blue-800 mt-6 block">{missionTasks[openedHoles.length % missionTasks.length]}</span>
-                                                </p>
-                                            </div>
-                                        </div>
-                                    )}
-
-                                    <div className="mt-14 p-10 bg-stone-100 rounded-[50px] text-left border-l-[20px] border-red-700 shadow-inner">
-                                        <h3 className="text-3xl font-black text-red-800 mb-6 flex items-center gap-4">
-                                            <Icon name="Star" size={40} fill="currentColor" />
-                                            時光小故事
-                                        </h3>
-                                        <p className="text-3xl md:text-4xl text-stone-700 font-bold leading-relaxed">
-                                            {activeHole.story}
-                                        </p>
-                                    </div>
-
-                                    <button
-                                        onClick={() => setGameState('grid')}
-                                        className="mt-16 bg-red-800 text-white text-4xl font-black px-24 py-10 rounded-[50px] shadow-2xl hover:bg-red-900 active:scale-95 transition-all w-full md:w-auto border-b-[14px] border-red-950"
-                                    >
-                                        景點收集完成！回首頁
-                                    </button>
-                                </div>
-                            </div>
-                        )}
-
-                        {/* 重置按鈕 */}
-                        {gameState === 'grid' && openedHoles.length > 0 && (
-                            <div className="mt-20 text-center">
-                                <button
-                                    onClick={resetGame}
-                                    className="px-16 py-6 bg-stone-200 rounded-full text-stone-600 font-black hover:bg-red-100 hover:text-red-700 transition-all text-3xl flex items-center gap-4 mx-auto shadow-md"
-                                >
-                                    <Icon name="RotateCcw" size={36} />
-                                    重新開始玩
-                                </button>
-                            </div>
-                        )}
+                <div class="border-t pt-4">
+                    <h2 class="text-xl font-bold mb-4 flex items-center text-green-700">
+                        <span class="bg-green-600 text-white w-8 h-8 rounded-full flex items-center justify-center mr-2 text-sm">2</span>
+                        生成賓果卡 (A4)
+                    </h2>
+                    <div class="flex items-center gap-3">
+                        <input type="number" id="cardCount" value="5" min="1" max="50" class="border-2 border-slate-200 p-2 rounded-lg w-20">
+                        <button onclick="generateCards()" class="bg-green-600 text-white flex-1 py-2 rounded-lg font-bold hover:bg-green-700 transition">生成預覽</button>
+                        <button onclick="window.print()" class="bg-slate-900 text-white px-4 py-2 rounded-lg font-bold hover:opacity-80 transition">列印 PDF</button>
                     </div>
                 </div>
-            );
+            </div>
+
+            <!-- 右側：抽籤器 -->
+            <div class="bg-white p-6 rounded-2xl shadow-xl border border-amber-200">
+                <h2 class="text-xl font-bold mb-4 flex items-center text-amber-800">
+                    <span class="bg-amber-500 text-white w-8 h-8 rounded-full flex items-center justify-center mr-2 text-sm">3</span>
+                    活動抽籤器
+                </h2>
+                
+                <div class="bg-slate-800 rounded-2xl p-8 text-center mb-6 border-b-4 border-amber-400">
+                    <div id="drawDisplay" class="text-6xl font-black text-amber-400 min-h-[70px] flex items-center justify-center tracking-tighter">
+                        準備開始
+                    </div>
+                    <p id="drawHint" class="text-slate-400 mt-4 font-bold">按鈕後將伴隨音效隨機抽選</p>
+                </div>
+
+                <div class="flex gap-2 mb-6">
+                    <button id="drawBtn" onclick="startDraw()" class="flex-1 bg-amber-500 text-white py-4 rounded-xl font-black text-xl hover:bg-amber-600 transition shadow-lg disabled:opacity-50">
+                        隨機抽出一位！
+                    </button>
+                    <button onclick="resetDraw()" class="px-4 py-4 border-2 border-slate-200 rounded-xl font-bold text-slate-500 hover:bg-slate-50">重置</button>
+                </div>
+
+                <div>
+                    <h3 class="text-xs font-bold text-slate-400 uppercase tracking-widest mb-2">已抽出紀錄 (<span id="drawnCount">0</span>)</h3>
+                    <div id="historyList" class="flex flex-wrap gap-2"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 賓果卡列印區域 -->
+    <div id="printArea"></div>
+
+    <!-- 藝人詳情彈窗 -->
+    <div id="artistModal" class="no-print fixed inset-0 z-50 flex items-center justify-center bg-slate-900/90 backdrop-blur-sm hidden p-4">
+        <div class="bg-white rounded-3xl max-w-xl w-full overflow-hidden shadow-2xl modal-enter border-4 border-amber-400">
+            <div id="modalHeader" class="h-48 bg-amber-500 flex flex-col items-center justify-center text-white relative">
+                <div id="modalIcon" class="text-7xl mb-2">🎤</div>
+                <h2 id="modalTitle" class="text-5xl font-black text-white">藝人姓名</h2>
+                <div class="absolute top-4 right-4 text-white/50 text-xs font-bold tracking-widest uppercase">Classic Memory</div>
+            </div>
+            <div class="p-8">
+                <h3 class="text-amber-600 font-black text-xl mb-4 border-b-2 border-amber-100 pb-2">
+                    ✨ 經典回憶與事蹟
+                </h3>
+                <ul id="modalFacts" class="space-y-4 text-slate-700 text-xl font-bold leading-relaxed"></ul>
+                <div class="mt-10">
+                    <button onclick="closeModal()" class="w-full bg-slate-900 text-white py-5 rounded-2xl font-black text-2xl hover:bg-black transition shadow-xl">繼續遊戲</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- 音效管理器 (Web Audio API) ---
+        let audioCtx = null;
+        let isSoundEnabled = true;
+
+        function getAudioCtx() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            return audioCtx;
+        }
+
+        function playSound(type) {
+            if (!isSoundEnabled) return;
+            const ctx = getAudioCtx();
+            
+            if (type === 'tick') {
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = 'square';
+                osc.frequency.setValueAtTime(150, ctx.currentTime);
+                gain.gain.setValueAtTime(0.05, ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.05);
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start();
+                osc.stop(ctx.currentTime + 0.05);
+            } else if (type === 'pop') {
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(600, ctx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(100, ctx.currentTime + 0.1);
+                gain.gain.setValueAtTime(0.1, ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.1);
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start();
+                osc.stop(ctx.currentTime + 0.1);
+            } else if (type === 'win') {
+                const notes = [523.25, 659.25, 783.99, 1046.50]; // C5, E5, G5, C6
+                notes.forEach((freq, i) => {
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(freq, ctx.currentTime + i * 0.1);
+                    gain.gain.setValueAtTime(0.1, ctx.currentTime + i * 0.1);
+                    gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + i * 0.1 + 0.3);
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start(ctx.currentTime + i * 0.1);
+                    osc.stop(ctx.currentTime + i * 0.1 + 0.3);
+                });
+            }
+        }
+
+        function toggleSound() {
+            isSoundEnabled = !isSoundEnabled;
+            document.getElementById('soundOnIcon').classList.toggle('hidden', !isSoundEnabled);
+            document.getElementById('soundOffIcon').classList.toggle('hidden', isSoundEnabled);
+            document.getElementById('soundLabel').innerText = isSoundEnabled ? '音效已開啟' : '音效已關閉';
+            document.getElementById('soundToggle').classList.toggle('bg-indigo-600', isSoundEnabled);
+            document.getElementById('soundToggle').classList.toggle('bg-slate-400', !isSoundEnabled);
+        }
+
+        // --- 藝人資料庫 ---
+        const artistDatabase = {
+            "鄧麗君": { facts: ["亞洲歌姬，溫柔嗓音風靡全亞洲", "代表作《月亮代表我的心》、《甜蜜蜜》", "在華語歌壇具有跨時代的巨大影響力"], icon: "🌸" },
+            "鳳飛飛": { facts: ["帽子歌后，親民的國民天后", "代表作《掌聲響起》、《好好愛我》", "主持《我愛週末》系列節目大受好評"], icon: "👒" },
+            "劉文正": { facts: ["永遠的白馬王子，華語偶像始祖", "代表作《三月裡的小雨》、《諾言》", "曾蟬連三屆金鐘獎男歌星演員獎"], icon: "🧣" },
+            "高凌風": { facts: ["青蛙王子，造型前衛動感", "代表作《燃燒吧！火鳥》、《大眼睛》", "獨特的鼻音唱腔與舞台魅力深植人心"], icon: "🔥" },
+            "費玉清": { facts: ["小哥，歌壇長青樹，嗓音清澈", "代表作《一剪梅》、《晚安曲》", "擅長模仿與幽默笑話，橫跨歌唱與主持"], icon: "🎤" },
+            "崔苔菁": { facts: ["一代妖姬，動感女神始祖", "代表作《但是又何奈》、《愛神》", "開創華語樂壇性感華麗的舞台表演風格"], icon: "👑" },
+            "甄妮": { facts: ["鐵肺天后，嗓音渾厚有力", "代表作《魯冰花》、《海上花》", "曾榮獲金鐘獎最佳女歌星獎"], icon: "💎" },
+            "羅大佑": { facts: ["華語樂壇教父，創作才華洋溢", "代表作《鹿港小鎮》、《童年》", "以深刻的詞意引發社會共鳴與思辨"], icon: "🎸" },
+            "李宗盛": { facts: ["百萬製作人，擅長描寫女性細膩情感", "代表作《凡人歌》、《山丘》", "挖掘並成就了眾多華語樂壇巨星"], icon: "🎹" },
+            "周華健": { facts: ["國民歌王，陽光健康形象", "代表作《花心》、《朋友》", "親切溫緩的嗓音與曲風深受大眾喜愛"], icon: "☀️" },
+            "張學友": { facts: ["歌神，四大天王之一", "代表作《吻別》、《真愛》", "唱功精湛，全球唱片銷量極高"], icon: "🎧" },
+            "劉德華": { facts: ["華仔，影視歌三棲天王", "代表作《忘情水》、《冰雨》", "以勤奮敬業的精神成為大眾榜樣"], icon: "🌟" },
+            "郭富城": { facts: ["舞王，動感十足，舞台魅力驚人", "代表作《對你愛不完》、《狂野之城》", "招牌手勢與勁歌熱舞引發模仿熱潮"], icon: "🕺" },
+            "黎明": { facts: ["情歌天王，溫文儒雅的氣質", "代表作《今夜你會不會來》、《那有一天不想你》", "積極投身公益活動，深受支持者喜愛"], icon: "🎬" },
+            "王菲": { facts: ["樂壇天后，嗓音空靈獨特", "代表作《我願意》、《紅豆》", "特立獨行的個性與音樂風格影響深遠"], icon: "☁️" },
+            "梅艷芳": { facts: ["百變天后，舞台造型華麗多變", "代表作《女人花》、《親密愛人》", "極具表演天賦，影視歌表現皆登峰造極"], icon: "🌹" },
+            "張國榮": { facts: ["哥哥，優雅迷人的影壇與歌壇巨星", "代表作《風繼續吹》、《當愛已成往事》", "舉手投足皆是戲，是永恆的傳奇"], icon: "📽️" },
+            "林青霞": { facts: ["影壇不敗女神，東方不敗經典形象", "代表作《窗外》、《笑傲江湖二之東方不敗》", "美貌與演技兼具，風靡兩岸三地"], icon: "🎞️" },
+            "秦漢": { facts: ["瓊瑤劇首席男主角，儒雅小生代表", "代表作《幾度夕陽紅》、《庭院深深》", "與林青霞等人的銀幕戀情傳為佳話"], icon: "📖" },
+            "豬哥亮": { facts: ["秀場天王，獨特的招牌馬桶蓋髮型", "代表作《豬哥亮歌廳秀》", "以幽默逗趣的閩南語對白風靡台灣"], icon: "📺" },
+            "余天": { facts: ["歌壇大哥大，嗓音雄渾大氣", "代表作《榕樹下》、《又是黃昏》", "熱心提攜後輩，在藝能界極具威信"], icon: "🌳" },
+            "江蕙": { facts: ["二姐，台語歌壇不朽天后", "代表作《酒後的心聲》、《家後》", "多座金曲獎得主，歌聲唱出庶民心聲"], icon: "🏺" },
+            "黃乙玲": { facts: ["台語歌后，唱腔悲涼感人", "代表作《愛到才知痛》、《人生的歌》", "以細膩情感演繹台語傳統曲風"], icon: "🎻" },
+            "伍佰": { facts: ["搖滾天王，台式搖滾領軍人物", "代表作《浪人情歌》、《挪威的森林》", "現場演唱震撼力強，粗獷中帶有溫柔"], icon: "⚡" },
+            "張清芳": { facts: ["東方不敗歌后，嗓音高亢清亮", "代表作《激情過後》、《出嫁》", "在80與90年代創造極高專輯銷量"], icon: "🎶" },
+            "蘇芮": { facts: ["靈魂歌后，唱腔充滿震撼爆發力", "代表作《酒干倘賣無》、《跟著感覺走》", "開啟了華語流行樂壇黑色旋風"], icon: "🖤" },
+            "蔡琴": { facts: ["絲絨歌后，嗓音低沉醇厚", "代表作《恰似你的溫柔》、《被遺忘的時光》", "歌聲溫暖人心，是跨時代的情感記憶"], icon: "🍷" },
+            "潘越雲": { facts: ["文青歌后始祖，唱腔獨特迷幻", "代表作《天天天藍》、《野百合也有春天》", "歌聲中帶有豐富的文學氣息與情感"], icon: "🥀" },
+            "趙傳": { facts: ["搖滾鐵漢，高音激昂感人", "代表作《我很醜可是我很溫柔》、《我是一隻小小鳥》", "以誠懇動人的嗓音唱出平凡人的心聲"], icon: "🕊️" },
+            "任賢齊": { facts: ["絕世好男人，親切陽光的國民歌手", "代表作《心太軟》、《對面的女孩看過來》", "歌曲傳唱度極高，深受各年齡層愛"], icon: "🚲" },
+            "林憶蓮": { facts: ["都市情歌天后，嗓音細膩優雅", "代表作《至少還有你》、《傷痕》", "風格多變，將流行與藝術完美結合"], icon: "🌆" },
+            "葉蒨文": { facts: ["瀟灑天后，形象大氣開朗", "代表作《瀟灑走一回》、《祝福》", "唱功實力派，橫跨香港與台灣歌壇"], icon: "🌬️" },
+            "張宇": { facts: ["苦情歌王，嗓音獨特略帶滄桑", "代表作《用心良苦》、《月亮惹的禍》", "創作才華洋溢，與妻子十一郎是黃金搭檔"], icon: "🌙" },
+            "小虎隊": { facts: ["青春偶像始祖，乖乖虎、霹靂虎、小帥虎", "代表作《青蘋果樂園》、《放心去飛》", "開創華語偶像團體風潮，粉絲遍佈亞洲"], icon: "🐯" },
+            "郭子乾": { facts: ["模仿天王，演技精湛多變", "代表作《全民大悶鍋》", "能精準捕捉各界人物神韻，幽默有趣"], icon: "🎭" }
         };
 
-        const root = ReactDOM.createRoot(document.getElementById('root'));
-        root.render(<App />);
+        let artists = Object.keys(artistDatabase);
+        let drawnArtists = [];
+
+        function renderArtistList() {
+            const container = document.getElementById('artistList');
+            document.getElementById('count').innerText = artists.length;
+            container.innerHTML = '';
+            [...artists].sort().forEach((name) => {
+                const tag = document.createElement('div');
+                tag.className = 'artist-tag-pill';
+                tag.innerHTML = `<span class="font-bold text-slate-700">${name}</span><button onclick="removeArtist('${name}')" class="ml-2 text-red-400 font-bold">&times;</button>`;
+                container.appendChild(tag);
+            });
+        }
+
+        function addArtist() {
+            const input = document.getElementById('newArtist');
+            const name = input.value.trim();
+            if (name && !artists.includes(name)) {
+                artists.push(name);
+                input.value = '';
+                renderArtistList();
+            }
+        }
+
+        function removeArtist(name) {
+            artists = artists.filter(a => a !== name);
+            renderArtistList();
+        }
+
+        function generateCards() {
+            if (artists.length < 16) {
+                alert("名單不足 16 位，無法產生 4x4 賓果卡！");
+                return;
+            }
+            const count = parseInt(document.getElementById('cardCount').value);
+            const area = document.getElementById('printArea');
+            area.innerHTML = '';
+
+            for (let i = 0; i < count; i++) {
+                const card = document.createElement('div');
+                card.className = 'bingo-card';
+                card.innerHTML = `
+                    <div class="text-center mb-10">
+                        <h1 class="text-7xl font-black mb-4 tracking-widest text-slate-800">經典藝人賓果</h1>
+                        <div class="h-2 w-48 bg-amber-500 mx-auto mb-4"></div>
+                        <p class="text-3xl text-slate-600 font-bold italic">重溫黃金年代 ‧ 祝您幸運連線</p>
+                    </div>
+                    <div class="bingo-grid">${
+                        [...artists].sort(() => Math.random() - 0.5).slice(0, 16)
+                        .map(name => `<div class="bingo-cell" onclick="toggleMark(this)">${name}</div>`).join('')
+                    }</div>
+                    <div class="mt-12 flex justify-between items-center border-t-4 border-slate-200 pt-8">
+                        <div class="text-xl font-bold text-slate-400 italic">BINGO CARD #${(i+1).toString().padStart(3,'0')}</div>
+                        <div class="text-4xl font-black">姓名：_________________</div>
+                    </div>
+                `;
+                area.appendChild(card);
+            }
+            window.scrollTo({ top: area.offsetTop - 20, behavior: 'smooth' });
+        }
+
+        function toggleMark(cell) {
+            cell.classList.toggle('marked');
+            if (cell.classList.contains('marked')) {
+                playSound('pop');
+            }
+        }
+
+        function startDraw() {
+            const remaining = artists.filter(a => !drawnArtists.includes(a));
+            if (remaining.length === 0) { alert("名單內藝人已全數抽出！"); return; }
+
+            const display = document.getElementById('drawDisplay');
+            const btn = document.getElementById('drawBtn');
+            btn.disabled = true;
+            display.classList.add('animate-roll');
+
+            let counter = 0;
+            const interval = setInterval(() => {
+                display.innerText = remaining[Math.floor(Math.random() * remaining.length)];
+                playSound('tick'); // 轉動聲
+                if (++counter > 15) {
+                    clearInterval(interval);
+                    const winner = remaining[Math.floor(Math.random() * remaining.length)];
+                    display.innerText = winner;
+                    display.classList.remove('animate-roll');
+                    drawnArtists.push(winner);
+                    updateHistory();
+                    btn.disabled = false;
+                    
+                    setTimeout(() => showArtistDetail(winner), 200);
+                }
+            }, 100);
+        }
+
+        function showArtistDetail(name) {
+            const modal = document.getElementById('artistModal');
+            const title = document.getElementById('modalTitle');
+            const facts = document.getElementById('modalFacts');
+            const icon = document.getElementById('modalIcon');
+
+            const data = artistDatabase[name] || { facts: ["深受大家喜愛的經典藝人。"], icon: "🌟" };
+
+            title.innerText = name;
+            icon.innerText = data.icon;
+            facts.innerHTML = data.facts.map(f => `<li class="flex items-start"><span class="text-amber-500 mr-3">✦</span>${f}</li>`).join('');
+            
+            modal.classList.remove('hidden');
+            playSound('win'); // 揭曉聲
+        }
+
+        function closeModal() {
+            document.getElementById('artistModal').classList.add('hidden');
+        }
+
+        function updateHistory() {
+            const container = document.getElementById('historyList');
+            document.getElementById('drawnCount').innerText = drawnArtists.length;
+            container.innerHTML = [...drawnArtists].reverse()
+                .map((name, idx) => `<div class="px-4 py-2 rounded-xl font-black text-lg ${idx === 0 ? 'bg-amber-400 text-black ring-4 ring-amber-200 scale-105' : 'bg-slate-200 text-slate-500'}">${name}</div>`)
+                .join('');
+        }
+
+        function resetDraw() {
+            if (confirm("確定要重置抽籤紀錄嗎？")) {
+                drawnArtists = [];
+                document.getElementById('drawDisplay').innerText = "準備開始";
+                updateHistory();
+            }
+        }
+
+        window.onload = () => {
+            renderArtistList();
+            document.getElementById('newArtist').onkeypress = (e) => e.key === 'Enter' && addArtist();
+        };
     </script>
 </body>
 </html>
